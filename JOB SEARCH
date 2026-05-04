@@ -1,0 +1,196 @@
+Click "Add file" → "Create new file"
+
+Name it: `job_search.py`
+
+Copy-paste this code:
+
+```python
+#!/usr/bin/env python3
+
+import os
+import feedparser
+import json
+from datetime import datetime
+from urllib.request import urlopen
+
+# FREE SETUP - NO API KEY NEEDED
+# We'll use Claude.ai free tier through a different method
+
+YOUR_JOB_TITLE = "Software Engineer"  # CHANGE THIS
+YOUR_LOCATION = "New York"  # CHANGE THIS
+MIN_SALARY = 150000  # CHANGE THIS
+NEED_VISA_SPONSORSHIP = True  # CHANGE THIS
+
+# Job board RSS feeds (FREE)
+JOB_FEEDS = [
+    {
+        "name": "Indeed",
+        "url": f"https://www.indeed.com/rss?q={YOUR_JOB_TITLE.replace(' ', '+')}&l={YOUR_LOCATION.replace(' ', '+')}&sort=date"
+    },
+    {
+        "name": "GitHub Jobs",
+        "url": "https://jobs.github.com/positions.json"
+    },
+    {
+        "name": "RemoteOK",
+        "url": f"https://remoteok.com/api/jobs.json?tag={YOUR_JOB_TITLE.replace(' ', '+')}"
+    }
+]
+
+def fetch_jobs_from_rss():
+    """Fetch jobs from RSS feeds (FREE)"""
+    all_jobs = []
+    
+    for feed in JOB_FEEDS:
+        try:
+            print(f"Fetching from {feed['name']}...")
+            
+            if feed['name'] == "GitHub Jobs":
+                response = urlopen(feed['url']).read()
+                jobs = json.loads(response)
+                for job in jobs[:15]:
+                    all_jobs.append({
+                        "title": job.get("title"),
+                        "company": job.get("company"),
+                        "location": job.get("location", "Remote"),
+                        "type": job.get("type", "Full-time"),
+                        "url": job.get("url"),
+                        "source": "GitHub Jobs",
+                        "description": job.get("description", "")[:300]
+                    })
+            
+            elif feed['name'] == "RemoteOK":
+                response = urlopen(feed['url']).read()
+                jobs = json.loads(response)
+                for job in jobs[:15]:
+                    all_jobs.append({
+                        "title": job.get("title"),
+                        "company": job.get("company"),
+                        "location": job.get("location", "Remote"),
+                        "type": "Full-time",
+                        "url": job.get("url"),
+                        "source": "RemoteOK",
+                        "description": job.get("description", "")[:300]
+                    })
+            
+            else:  # Indeed RSS
+                feed_data = feedparser.parse(feed['url'])
+                for entry in feed_data.entries[:15]:
+                    all_jobs.append({
+                        "title": entry.get("title"),
+                        "company": entry.get("company", "Unknown"),
+                        "location": YOUR_LOCATION,
+                        "type": "Full-time",
+                        "url": entry.get("link"),
+                        "source": "Indeed",
+                        "description": entry.get("summary", "")[:300]
+                    })
+        
+        except Exception as e:
+            print(f"Error fetching from {feed['name']}: {e}")
+    
+    return all_jobs
+
+def filter_jobs_simple(jobs):
+    """Simple filtering (no API key needed)
+    
+    This filters based on:
+    1. Job title contains YOUR_JOB_TITLE
+    2. Location matches
+    3. No salary filter (since most don't show salary)
+    4. Visa sponsorship keyword check
+    """
+    
+    filtered = []
+    
+    for job in jobs:
+        # Check job title match
+        if YOUR_JOB_TITLE.lower() in job.get('title', '').lower():
+            
+            # Check location (or remote is OK)
+            location = job.get('location', '').lower()
+            if YOUR_LOCATION.lower() in location or 'remote' in location:
+                
+                # Check visa sponsorship in description
+                description = job.get('description', '').lower()
+                visa_mentioned = 'visa' in description or 'sponsorship' in description
+                
+                if NEED_VISA_SPONSORSHIP:
+                    if visa_mentioned:
+                        filtered.append(job)
+                else:
+                    filtered.append(job)
+    
+    return filtered
+
+def save_results(jobs):
+    """Save results to file"""
+    
+    # Save to CSV for easy viewing
+    filename = f"job_results_{datetime.now().strftime('%Y-%m-%d')}.csv"
+    
+    with open(filename, 'w') as f:
+        f.write("Job Title,Company,Location,Type,Source,URL,Description\n")
+        for job in jobs:
+            title = job.get('title', '').replace(',', '')
+            company = job.get('company', '').replace(',', '')
+            location = job.get('location', '').replace(',', '')
+            job_type = job.get('type', '').replace(',', '')
+            source = job.get('source', '')
+            url = job.get('url', '')
+            description = job.get('description', '').replace(',', ' ')[:100]
+            
+            f.write(f"{title},{company},{location},{job_type},{source},{url},{description}\n")
+    
+    # Also save as JSON
+    json_filename = f"job_results_{datetime.now().strftime('%Y-%m-%d')}.json"
+    with open(json_filename, 'w') as f:
+        json.dump(jobs, f, indent=2)
+    
+    return filename, json_filename
+
+def main():
+    print("=" * 80)
+    print(f"FREE DAILY JOB SEARCH")
+    print(f"Date: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
+    print(f"Searching for: {YOUR_JOB_TITLE} in {YOUR_LOCATION}")
+    print("=" * 80)
+    print()
+    
+    # Step 1: Fetch jobs
+    print("Step 1: Fetching jobs from free sources...")
+    all_jobs = fetch_jobs_from_rss()
+    print(f"✓ Found {len(all_jobs)} total jobs\n")
+    
+    # Step 2: Filter jobs
+    print("Step 2: Filtering jobs (no API calls needed)...")
+    filtered_jobs = filter_jobs_simple(all_jobs)
+    print(f"✓ {len(filtered_jobs)} jobs match your criteria\n")
+    
+    # Step 3: Save results
+    print("Step 3: Saving results...")
+    csv_file, json_file = save_results(filtered_jobs)
+    print(f"✓ Results saved to: {csv_file}")
+    print(f"✓ Results saved to: {json_file}\n")
+    
+    # Step 4: Print to console
+    print("=" * 80)
+    print("RESULTS (Top matches):")
+    print("=" * 80)
+    
+    for i, job in enumerate(filtered_jobs[:10], 1):
+        print(f"\n{i}. {job.get('title')}")
+        print(f"   Company: {job.get('company')}")
+        print(f"   Location: {job.get('location')}")
+        print(f"   Source: {job.get('source')}")
+        print(f"   URL: {job.get('url')}")
+    
+    if len(filtered_jobs) == 0:
+        print("\n❌ No matching jobs found. Try adjusting filters:")
+        print(f"   - Job title: {YOUR_JOB_TITLE}")
+        print(f"   - Location: {YOUR_LOCATION}")
+        print(f"   - Visa required: {NEED_VISA_SPONSORSHIP}")
+
+if __name__ == "__main__":
+    main()
+```
