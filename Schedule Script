@@ -1,0 +1,42 @@
+Click "Add file" → "Create new file"
+
+Name it: `.github/workflows/schedule.yml`
+
+Copy-paste this:
+
+```yaml
+name: Daily Job Search
+
+on:
+  schedule:
+    - cron: '0 9 * * *'  # Run every day at 9 AM UTC
+  workflow_dispatch:  # Allow manual trigger
+
+jobs:
+  job-search:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v2
+    
+    - name: Set up Python
+      uses: actions/setup-python@v2
+      with:
+        python-version: '3.9'
+    
+    - name: Install dependencies
+      run: |
+        pip install feedparser
+    
+    - name: Run job search
+      run: python job_search.py
+    
+    - name: Commit results
+      run: |
+        git config --local user.email "action@github.com"
+        git config --local user.name "GitHub Action"
+        git add job_results_*.csv job_results_*.json
+        git commit -m "Daily job search results - $(date)" || true
+        git push
+```
+
